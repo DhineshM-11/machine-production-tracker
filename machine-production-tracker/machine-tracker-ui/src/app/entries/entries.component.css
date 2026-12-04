@@ -1,0 +1,37 @@
+h1 {
+    color:rgb(8, 8, 158);
+    font-size: 28px;
+    margin: 0 0 6px
+}
+
+h2 {
+    font-size: 19px;
+    margin: 0 0 18px
+}
+
+.form-grid {
+    align-items: start
+}
+
+.actions {
+    padding-top: 8px
+}
+
+.success {
+    color: #237a42;
+    margin-top: 12px
+}
+
+.table-wrap {
+    overflow-x: auto
+}
+
+th {
+    font-weight: 600;
+    color: #344054
+}
+
+td,
+th {
+    padding: 12px !important
+}

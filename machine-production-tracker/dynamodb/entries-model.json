@@ -1,0 +1,142 @@
+{
+  "ModelName": "MachineProductionTracker",
+  "ModelMetadata": {
+    "Author": "Machine Production Tracker",
+    "DateCreated": "2026-12-03T00:00:00Z",
+    "DateLastModified": "2026-12-03T00:00:00Z",
+    "Description": "Hourly production entries with GSI1 lookup by entryId"
+  },
+  "DataModel": [
+    {
+      "TableName": "Entries",
+      "KeyAttributes": {
+        "PartitionKey": {
+          "AttributeName": "machineId",
+          "AttributeType": "S"
+        },
+        "SortKey": {
+          "AttributeName": "dateHour",
+          "AttributeType": "S"
+        }
+      },
+      "NonKeyAttributes": [
+        {
+          "AttributeName": "entryId",
+          "AttributeType": "S"
+        },
+        {
+          "AttributeName": "shiftDate",
+          "AttributeType": "S"
+        },
+        {
+          "AttributeName": "hour",
+          "AttributeType": "N"
+        },
+        {
+          "AttributeName": "producedQty",
+          "AttributeType": "N"
+        },
+        {
+          "AttributeName": "rejectedQty",
+          "AttributeType": "N"
+        }
+      ],
+      "GlobalSecondaryIndexes": [
+        {
+          "IndexName": "GSI1",
+          "KeyAttributes": {
+            "PartitionKey": {
+              "AttributeName": "entryId",
+              "AttributeType": "S"
+            },
+            "SortKey": {
+              "AttributeName": "machineId",
+              "AttributeType": "S"
+            }
+          },
+          "Projection": {
+            "ProjectionType": "ALL"
+          }
+        }
+      ],
+      "TableData": [
+        {
+          "machineId": {
+            "S": "IMM-01"
+          },
+          "dateHour": {
+            "S": "2026-12-01#10"
+          },
+          "entryId": {
+            "S": "sample-001"
+          },
+          "shiftDate": {
+            "S": "2026-12-01"
+          },
+          "hour": {
+            "N": "10"
+          },
+          "producedQty": {
+            "N": "500"
+          },
+          "rejectedQty": {
+            "N": "12"
+          }
+        },
+        {
+          "machineId": {
+            "S": "IMM-01"
+          },
+          "dateHour": {
+            "S": "2026-12-01#11"
+          },
+          "entryId": {
+            "S": "sample-002"
+          },
+          "shiftDate": {
+            "S": "2026-12-01"
+          },
+          "hour": {
+            "N": "11"
+          },
+          "producedQty": {
+            "N": "520"
+          },
+          "rejectedQty": {
+            "N": "8"
+          }
+        },
+        {
+          "machineId": {
+            "S": "IMM-02"
+          },
+          "dateHour": {
+            "S": "2026-12-01#10"
+          },
+          "entryId": {
+            "S": "sample-003"
+          },
+          "shiftDate": {
+            "S": "2026-12-01"
+          },
+          "hour": {
+            "N": "10"
+          },
+          "producedQty": {
+            "N": "430"
+          },
+          "rejectedQty": {
+            "N": "9"
+          }
+        }
+      ],
+      "BillingMode": "PROVISIONED",
+      "ProvisionedCapacitySettings": {
+        "ReadCapacityUnits": 5,
+        "WriteCapacityUnits": 5,
+        "AutoScalingRead": false,
+        "AutoScalingWrite": false
+      }
+    }
+  ]
+}
