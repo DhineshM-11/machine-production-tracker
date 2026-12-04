@@ -1,26 +1,24 @@
 # Machine Production Tracker
 
-A full-stack web application for monitoring and managing hourly production details of injection molding machines.
+A full-stack web application for monitoring and managing hourly production details of injection molding machines using Angular, Spring Boot, and Amazon DynamoDB.
 
 ## 1. Project Overview
 
-The **Machine Production Tracker** helps manufacturing companies record and monitor hourly production data from multiple machines.
+The Machine Production Tracker helps manufacturing companies record, monitor, and manage hourly production data from multiple injection molding machines.
 
-Users can:
+### Main Features
 
 - Record hourly production quantities.
-- Track rejected quantities.
+- Track rejected production quantities.
 - View production records by machine and date.
 - Update existing production records.
 - Delete production records.
 - Prevent duplicate entries for the same machine, date, and hour.
 - Validate production data before saving.
-
-The application currently supports three fixed machines:
-
-- IMM-01
-- IMM-02
-- IMM-03
+- Support three predefined machines:
+  - IMM-01
+  - IMM-02
+  - IMM-03
 
 ## 2. Technologies Used
 
@@ -32,7 +30,8 @@ The application currently supports three fixed machines:
 | AWS Integration | AWS SDK for Java 2.x |
 | Build Tool | Maven |
 | Testing | JUnit 5, Mockito |
-| Development Tools | Visual Studio Code, Postman |
+| API Testing | Postman |
+| Development Tools | Visual Studio Code |
 
 ## 3. System Architecture
 
@@ -40,28 +39,31 @@ The application follows a three-tier architecture.
 
 ```text
        Angular Frontend
-          (Port 4200)
-               |
-               | HTTP REST API
-               |
+          Port 4200
+              |
+              | HTTP REST API
+              |
        Spring Boot Backend
-          (Port 8080)
-               |
-               | AWS SDK for Java 2.x
-               |
-          DynamoDB Local
-          (Port 8000)
+          Port 8080
+              |
+              | AWS SDK for Java 2.x
+              |
+         DynamoDB Local
+          Port 8000
 ```
 
 ### Application Workflow
 
-1. The user interacts with the Angular frontend.
-2. Angular sends HTTP requests to the Spring Boot REST API.
-3. The controller receives the incoming requests.
-4. The service layer handles business logic and validation.
-5. The repository layer communicates with DynamoDB.
-6. The backend returns a JSON response.
-7. Angular displays the response to the user.
+1. The user interacts with the Angular application.
+2. Angular sends an HTTP request to the Spring Boot REST API.
+3. The controller receives the request.
+4. The service layer performs business logic and validation.
+5. The repository layer communicates with DynamoDB using AWS SDK for Java 2.x.
+6. DynamoDB stores or retrieves the requested production records.
+7. The backend returns a JSON response to Angular.
+8. Angular displays the result to the user.
+
+**Architecture clarification:** The current implementation uses a Spring Boot backend instead of AWS Lambda. DynamoDB Local is used for local development and testing. AWS Lambda integration is not currently implemented.
 
 ## 4. Project Structure
 
@@ -116,14 +118,29 @@ The application uses Amazon DynamoDB, a NoSQL database.
 
 **Table Name:** `Entries`
 
-### Primary Key
+The table stores hourly production records for different machines.
+
+### Primary Key Design
 
 | Attribute | Key Type | Data Type |
 |---|---|---|
 | machineId | Partition Key | String |
 | dateHour | Sort Key | String |
 
-The `dateHour` attribute combines the production date and hour.
+**Partition Key: machineId**
+
+The machine ID identifies the machine whose production records are stored.
+
+For example:
+- IMM-01
+- IMM-02
+- IMM-03
+
+Using machineId as the partition key groups production records belonging to the same machine.
+
+**Sort Key: dateHour**
+
+The dateHour attribute combines the production date and hour.
 
 Example:
 
@@ -131,9 +148,16 @@ Example:
 2026-12-03#10
 ```
 
-This key design allows the application to retrieve production records for a specific machine and date.
+This represents production data for 10 AM on December 3, 2026.
 
-It also prevents multiple entries for the same machine, date, and hour.
+The combination of machineId and dateHour uniquely identifies a production entry.
+
+**Why this key design?**
+
+- It allows efficient retrieval of records for a particular machine.
+- It supports date-based filtering.
+- It prevents duplicate records for the same machine, date, and hour when conditional writes are used.
+- It avoids requiring a table scan for normal machine-and-date queries.
 
 ### Global Secondary Index (GSI)
 
@@ -146,7 +170,15 @@ It also prevents multiple entries for the same machine, date, and hour.
 
 **Projection Type:** ALL
 
-The GSI allows the application to retrieve a production entry using its unique `entryId` without scanning the entire table.
+**Why do we need this index?**
+
+The primary key requires both machineId and dateHour to identify a record.
+
+However, the application also needs to retrieve a record using its unique entryId, particularly for update and delete operations.
+
+The GSI allows the application to query using entryId without scanning the entire table.
+
+The machineId sort key also allows the index to support queries involving a machine when the entryId is known.
 
 ### Sample DynamoDB Item
 
@@ -175,7 +207,7 @@ http://localhost:8080
 | HTTP Method | Endpoint | Description |
 |---|---|---|
 | POST | `/entries` | Create a production entry |
-| GET | `/entries?machineId=IMM-01&date=2026-12-03` | Retrieve entries by machine and date |
+| GET | `/entries?machineId=IMM-01&date=2026-12-03` | Retrieve entries |
 | PUT | `/entries/{entryId}` | Update a production entry |
 | DELETE | `/entries/{entryId}` | Delete a production entry |
 
@@ -247,33 +279,53 @@ The backend performs the following validations:
 | 404 | Entry not found |
 | 409 | Duplicate production entry |
 
-## 8. Prerequisites
+## 8. Software Requirements
 
-Install the following software before running the project:
+Install the following software before running the application:
 
-- Java 17 or later
-- Apache Maven
-- Node.js and npm
-- Angular CLI compatible with Angular 11
-- DynamoDB Local
-- Visual Studio Code
-- Postman (optional, for API testing)
+| Software | Purpose |
+|---|---|
+| Java 17 or later | Runs the Spring Boot backend |
+| Apache Maven | Builds and runs the backend |
+| Node.js and npm | Runs the Angular frontend |
+| Angular CLI compatible with Angular 11 | Angular development |
+| DynamoDB Local | Local database |
+| Visual Studio Code | Development environment |
+| Postman | Optional API testing |
 
 No AWS account is required to run the application locally.
 
-NoSQL Workbench is optional and can be used to inspect the DynamoDB table.
+NoSQL Workbench is optional and can be used to inspect DynamoDB tables and records.
 
-## 9. DynamoDB Local Setup
+## 9. How to Run the Project on Your Laptop
 
-1. Download DynamoDB Local from the official AWS documentation:
+Follow these steps in order.
 
-   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.html
+### Step 1: Download the Project
 
-2. Extract the downloaded ZIP file.
+Download or clone the project from GitHub.
 
-3. Open PowerShell inside the extracted DynamoDB Local folder.
+```powershell
+git clone YOUR_GITHUB_REPOSITORY_URL
+```
 
-4. Start DynamoDB Local:
+Navigate to the project directory:
+
+```powershell
+cd machine-production-tracker
+```
+
+### Step 2: Start DynamoDB Local
+
+Download DynamoDB Local from the official AWS documentation:
+
+https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.html
+
+Extract the downloaded ZIP file.
+
+Open PowerShell inside the extracted DynamoDB Local directory.
+
+Run:
 
 ```powershell
 java '-Djava.library.path=.\DynamoDBLocal_lib' -jar .\DynamoDBLocal.jar -sharedDb
@@ -283,22 +335,34 @@ DynamoDB Local runs on port `8000`.
 
 Keep this terminal running.
 
-5. Create the `Entries` table with the following configuration:
+### Step 3: Create the DynamoDB Table
 
-   - Table name: `Entries`
-   - Partition key: `machineId` (String)
-   - Sort key: `dateHour` (String)
+Open another PowerShell terminal in the project root.
 
-6. Create the Global Secondary Index:
+Navigate to the database folder:
 
-   - Index name: `GSI1`
-   - Partition key: `entryId` (String)
-   - Sort key: `machineId` (String)
-   - Projection: ALL
+```powershell
+cd dynamodb
+```
 
-You can use NoSQL Workbench or the database setup scripts included in the `dynamodb` folder.
+Use the provided database setup scripts to create the Entries table and GSI.
 
-## 10. Backend Configuration
+Alternatively, create the table using NoSQL Workbench with the following configuration:
+
+**Table: Entries**
+
+- Partition Key: `machineId` (String)
+- Sort Key: `dateHour` (String)
+
+**GSI: GSI1**
+
+- Partition Key: `entryId` (String)
+- Sort Key: `machineId` (String)
+- Projection: ALL
+
+Ensure the table and index are active before starting the backend.
+
+### Step 4: Configure the Backend
 
 Open:
 
@@ -327,20 +391,11 @@ logging:
 
 The access key and secret key are dummy credentials used by DynamoDB Local. They are not real AWS credentials.
 
-### CORS Configuration
+### Step 5: Run the Backend
 
-The backend includes `CorsConfig.java` to allow requests from the Angular development server.
+Open a new PowerShell terminal in the project root.
 
-The currently configured origins are:
-
-- `http://localhost:4200`
-- `http://localhost:56055`
-
-If Angular starts on a different port, update the allowed origins in `CorsConfig.java`.
-
-## 11. Run the Backend
-
-Open PowerShell in the project root and navigate to the backend directory:
+Navigate to the backend:
 
 ```powershell
 cd machine-tracker-backend
@@ -352,17 +407,19 @@ Run the Spring Boot application:
 mvn spring-boot:run
 ```
 
-Backend URL:
+The backend runs at:
 
 ```text
 http://localhost:8080
 ```
 
-Keep the backend terminal running.
+Keep this terminal running.
 
-## 12. Run the Frontend
+### Step 6: Run the Frontend
 
-Open another PowerShell terminal in the project root:
+Open another PowerShell terminal in the project root.
+
+Navigate to the Angular frontend:
 
 ```powershell
 cd machine-tracker-ui
@@ -381,7 +438,7 @@ $env:NODE_OPTIONS="--openssl-legacy-provider"
 npx ng serve --open
 ```
 
-Angular normally runs at:
+The frontend normally runs at:
 
 ```text
 http://localhost:4200
@@ -389,11 +446,9 @@ http://localhost:4200
 
 If port 4200 is already occupied, Angular may ask to use another available port. Open the URL displayed in the terminal.
 
-Keep the frontend terminal running.
+### Step 7: Verify the Application
 
-### Required Services
-
-Before using the application, ensure all three services are running:
+Before using the application, make sure all three services are running.
 
 | Service | Port |
 |---|---|
@@ -401,7 +456,106 @@ Before using the application, ensure all three services are running:
 | Spring Boot Backend | 8080 |
 | Angular Frontend | 4200 or another available port |
 
-## 13. Testing
+Open the Angular application in your browser and test the production entry operations.
+
+## 10. How the Application Works
+
+The application uses a layered backend architecture.
+
+### Frontend
+
+The Angular application provides the user interface.
+
+Users can select a machine, choose a date, enter production quantities, and perform CRUD operations.
+
+Angular communicates with the backend using HTTP requests through its service classes.
+
+### Controller Layer
+
+The controller receives HTTP requests from Angular.
+
+It maps the API endpoints to the appropriate backend methods.
+
+### Service Layer
+
+The service layer contains the main business logic.
+
+It validates production data, checks machine IDs, prevents duplicate entries, and processes the requested operations.
+
+### Repository Layer
+
+The repository layer communicates with DynamoDB using AWS SDK for Java 2.x.
+
+It performs database operations such as saving, querying, updating, and deleting production records.
+
+### DynamoDB
+
+DynamoDB stores the production records in the Entries table.
+
+The backend retrieves the requested information and sends the response back to Angular as JSON.
+
+**Overall flow:**
+
+```text
+User
+ |
+ v
+Angular Screen
+ |
+ v
+Angular Service
+ |
+ v
+Spring Boot Controller
+ |
+ v
+Service Layer
+ |
+ v
+Repository Layer
+ |
+ v
+DynamoDB
+ |
+ v
+JSON Response
+ |
+ v
+Angular Screen
+```
+
+## 11. How I Used AI
+
+I used ChatGPT during the development of this project as a coding assistant and learning tool.
+
+It helped me understand the project requirements, plan the folder structure, generate code examples, and resolve errors during development.
+
+I mainly used it for the following:
+
+- Understanding how to connect Angular with Spring Boot REST APIs.
+- Learning how to integrate Spring Boot with DynamoDB.
+- Getting help with CRUD operations, validations, and database queries.
+- Debugging errors and understanding why they occurred.
+
+### Examples of Prompts I Used
+
+1. "Help me build a Machine Production Tracker using Angular, Spring Boot, and DynamoDB. Explain the project structure step by step."
+
+2. "How can I implement create, update, delete, and retrieve operations using Spring Boot and DynamoDB?"
+
+3. "Explain how to design a DynamoDB table with a partition key, sort key, and Global Secondary Index for this project."
+
+### One Decision I Made
+
+While developing the project, I didn't directly accept every suggestion from ChatGPT. I reviewed the suggested code and made changes based on my requirements.
+
+For example, I wanted to retrieve production records based on machine ID and date. So I used `machineId` as the partition key and combined the date and hour into the `dateHour` sort key. This helped me understand how DynamoDB key design supports the queries required by my application.
+
+I also tested the generated code and corrected errors during implementation.
+
+**My approach was to use AI to save development time and understand concepts, while making sure I could explain and test the code myself.**
+
+## 12. Testing
 
 The backend APIs can be tested using Postman.
 
@@ -416,7 +570,7 @@ The backend APIs can be tested using Postman.
 | Create a duplicate entry | 409 Conflict |
 | Use an invalid machine ID | 400 Bad Request |
 | Rejected quantity exceeds produced quantity | 400 Bad Request |
-| Retrieve entries for a machine/date with no records | Empty result |
+| Retrieve entries without records | Empty result |
 
 The backend also includes automated tests using JUnit 5 and Mockito.
 
@@ -426,7 +580,7 @@ Run the backend tests:
 mvn test
 ```
 
-## 14. Key Features
+## 13. Key Features
 
 - Hourly production tracking.
 - Support for multiple predefined machines.
@@ -440,18 +594,25 @@ mvn test
 - REST API communication between frontend and backend.
 - Local development without requiring AWS cloud deployment.
 
-## 15. Future Enhancements
+## 14. Not Finished / Future Enhancements
 
-- Allow safe editing of machine, date, and hour using DynamoDB transactions.
-- Add production analytics and daily reports.
-- Create machine-wise production dashboards.
-- Calculate rejection percentages.
-- Export production reports to Excel or PDF.
-- Implement user authentication and role-based access.
-- Deploy the application to AWS.
+The current implementation has the following limitations and possible improvements:
 
-## 16. Author
+- AWS Lambda integration is not implemented; the current backend uses Spring Boot.
+- AWS cloud deployment is not implemented.
+- User authentication and role-based access are not implemented.
+- Production analytics and daily reports can be added.
+- Machine-wise production dashboards can be improved.
+- Rejection percentage calculations can be added.
+- Production reports can be exported to Excel or PDF.
+- Safe editing of machine, date, and hour can be implemented using DynamoDB transactions.
 
-**Project:** Machine Production Tracker
+These enhancements can be considered for future development.
 
-**Description:** A full-stack web application for managing and monitoring hourly machine production data using Angular, Spring Boot, and Amazon DynamoDB.
+## 15. Author
+
+**Project Name:** Machine Production Tracker
+
+**Description:** A full-stack web application for managing and monitoring hourly production data from injection molding machines using Angular, Spring Boot, and Amazon DynamoDB.
+
+**Technologies:** Java, Spring Boot, Angular, TypeScript, Amazon DynamoDB, AWS SDK for Java 2.x.
